@@ -31,6 +31,17 @@ Sur iPhone, ouvre cette adresse dans Safari, autorise la localisation, puis touc
 
 Aucun compte, aucune clé d'API. Les données restent dans le navigateur du téléphone.
 
+## Fond de carte Google (facultatif)
+
+L'app peut afficher Google Maps (plan ou satellite) avec ta propre clé. Dans Réglages, colle-la dans « Clé Google Maps ». Elle reste dans le navigateur du téléphone : elle n'est jamais écrite dans ce dépôt ni dans les sauvegardes exportées.
+
+Deux façons d'obtenir une clé :
+
+- Clé de démonstration Google, sans carte bancaire, prévue pour les essais et limitée chaque jour : https://mapsplatform.google.com/maps-demo-key/
+- Clé standard, avec un compte de facturation (carte bancaire) : dans la console Google Cloud, active « Maps JavaScript API », crée une clé, puis limite-la au site `https://marcandy113.github.io/*` et à l'API Maps JavaScript.
+
+L'affichage passe par l'API Maps JavaScript officielle et le module Leaflet GoogleMutant. Les itinéraires restent calculés par les serveurs gratuits FOSSGIS.
+
 ## Limites connues
 
 - Sur iPhone, un site web ne reçoit plus le GPS quand l'écran est verrouillé : l'app garde l'écran allumé pendant la marche.

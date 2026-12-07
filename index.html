@@ -310,6 +310,7 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
 .fld{display:grid;gap:6px;margin:0 0 18px}
 .fld>span{font-weight:600}
 .fld>small{color:var(--mut);font-size:13px}
+.fld a,.note a{color:var(--red);font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .note{color:var(--mut);font-size:14px;margin:-6px 0 18px}
 .modal{position:fixed;inset:0;z-index:900;background:rgba(10,12,15,.5);display:grid;place-items:center;padding:20px}
@@ -357,12 +358,13 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
     <div class="fld"><span>Allure de marche</span><div class="chips l" id="fSpeed"></div><small>Sert à estimer la durée des parcours.</small></div>
     <label class="fld"><span>Poids</span><input class="f" id="fWeight" inputmode="decimal" placeholder="facultatif"><small>en kg, pour estimer les calories</small></label>
     <div class="fld"><span>Fond de carte</span><div class="chips l" id="fLayer"></div></div>
+    <label class="fld"><span>Clé Google Maps</span><input class="f" id="fGkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="facultatif, commence par AIza"><small>Ajoute les fonds Google et Google satellite. La clé reste sur ce téléphone. <a href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener">Obtenir une clé</a></small></label>
     <div class="fld"><span>Mes données</span><small>Elles restent sur ce téléphone. Exporte une sauvegarde de temps en temps.</small>
       <div class="two"><button type="button" class="btn s" id="bExp">Exporter</button><button type="button" class="btn s" id="bImp">Importer</button></div>
       <button type="button" class="btn s danger" id="bWipe">Effacer l'historique</button>
       <input type="file" id="fImp" accept="application/json,.json" hidden>
     </div>
-    <p class="note">Cartes © OpenStreetMap, CARTO et OpenTopoMap. Itinéraires FOSSGIS (OSRM, Valhalla). Adresses Photon (Komoot). Altitudes Open-Meteo. Aucun compte, aucune publicité.</p>
+    <p class="note">Cartes © OpenStreetMap, CARTO et OpenTopoMap, ou Google avec ta clé. Itinéraires FOSSGIS (OSRM, Valhalla). Adresses Photon (Komoot). Altitudes Open-Meteo. Aucun compte, aucune publicité.</p>
   </div>
 </div>
 
@@ -383,7 +385,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('boucle.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('boucle.' + k); } catch (e) {} }
 };
-const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan'};
+const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:''};
 const set = Object.assign({}, DEF, LS.get('settings', {}));
 const saveSet = () => LS.set('settings', set);
 const S = {start:null, end:null, startMe:false, loop:true, routes:[], ri:-1, busy:false, pick:null, searchFor:'start', me:null, follow:true, view:'vPlan', seed:1, theta0:0, lastWalk:null};
@@ -542,11 +544,57 @@ const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap<
 const TILES = {
   plan: {n: 'Plan', u: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', o: {subdomains: 'abcd', maxZoom: 20, attribution: OSM + ' © <a href="https://carto.com/attributions">CARTO</a>'}},
   osm: {n: 'OpenStreetMap', u: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o: {maxZoom: 19, attribution: OSM}},
-  topo: {n: 'Relief', u: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', o: {subdomains: 'abc', maxZoom: 17, attribution: OSM + ' · © <a href="https://opentopomap.org">OpenTopoMap</a>'}}
+  topo: {n: 'Relief', u: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', o: {subdomains: 'abc', maxZoom: 17, attribution: OSM + ' · © <a href="https://opentopomap.org">OpenTopoMap</a>'}},
+  gmap: {n: 'Google', g: 'roadmap'},
+  gsat: {n: 'Google satellite', g: 'hybrid'}
 };
-let base = null;
-function setLayer(k) { if (!TILES[k]) k = 'plan'; if (base) map.removeLayer(base); base = L.tileLayer(TILES[k].u, TILES[k].o).addTo(map); set.layer = k; saveSet(); }
-setLayer(set.layer);
+// Google Maps passe par l'API Maps JavaScript officielle (clé de l'utilisateur) et le module Leaflet GoogleMutant
+const GM_PLUGIN = 'https://cdn.jsdelivr.net/npm/leaflet.gridlayer.googlemutant@0.16.0/dist/Leaflet.GoogleMutant.js';
+const GM_SRI = 'sha384-NVeApJLhFaaKalRqZ2xBNeRECGMKMkF5VMTDJtXWk2g0Tq+5Jo1N7CZjhL3gQSFW';
+let base = null, layerSeq = 0, gmP = null, gmKey = '', gmDead = false;
+const gLayers = {};
+const layerKeys = () => Object.keys(TILES).filter(k => !TILES[k].g || (set.gkey && !gmDead));
+function loadScript(src, sri) {
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script'); s.src = src; s.async = true;
+    if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; }
+    s.onload = ok; s.onerror = () => ko(new Error('script')); document.head.append(s);
+  });
+}
+function loadGoogle() {
+  if (!gmP) {
+    gmKey = set.gkey;
+    gmP = Promise.all([
+      new Promise((ok, ko) => {
+        window.__boucleGm = ok; setTimeout(() => ko(new Error('délai')), 20000);
+        loadScript(`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(gmKey)}&language=fr&region=FR&loading=async&callback=__boucleGm`).catch(ko);
+      }).then(() => google.maps.importLibrary ? google.maps.importLibrary('maps') : null),
+      loadScript(GM_PLUGIN, GM_SRI)
+    ]);
+    gmP.catch(() => { gmP = null; });
+  }
+  return gmP;
+}
+// Google appelle cette fonction quand la clé est refusée (clé fausse, restriction, API non activée)
+window.gm_authFailure = () => {
+  gmDead = true; toast('Google Maps refuse cette clé : vérifie-la dans les réglages. Retour au plan gratuit.', 6000);
+  if (TILES[set.layer] && TILES[set.layer].g) setLayer('plan');
+};
+async function setLayer(k, temp) {
+  if (!TILES[k] || (TILES[k].g && (!set.gkey || gmDead))) k = 'plan';
+  const d = TILES[k], seq = ++layerSeq;
+  let next;
+  if (d.g) {
+    try { await loadGoogle(); }
+    catch (e) { if (seq === layerSeq) { toast('Google Maps ne répond pas. Retour au plan gratuit.', 5000); setLayer('plan', true); } return; }
+    if (seq !== layerSeq) return;
+    next = gLayers[d.g] || (gLayers[d.g] = L.gridLayer.googleMutant({type: d.g}));
+  } else next = L.tileLayer(d.u, d.o);
+  if (base) map.removeLayer(base);
+  base = next.addTo(map);
+  if (!temp) { set.layer = k; saveSet(); }
+}
+{ const k0 = set.layer; setLayer(TILES[k0] && !TILES[k0].g ? k0 : 'plan', true); if (TILES[k0] && TILES[k0].g) setLayer(k0); }
 const gRoute = L.layerGroup().addTo(map), gView = L.layerGroup().addTo(map);
 const trackLine = L.polyline([], {color: '#15181D', weight: 4, opacity: .85, interactive: false}).addTo(map);
 let mStart = null, mEnd = null, mMe = null, cAcc = null;
@@ -959,16 +1007,26 @@ $('#rList').onclick = async e => {
 function paintSet() {
   $('#fStride').value = F2.format(set.stride); $('#fHeight').value = set.height ? String(set.height) : ''; $('#fWeight').value = set.weight ? String(set.weight) : '';
   $('#fSpeed').innerHTML = [4, 4.5, 5, 5.5, 6].map(v => `<button type="button" class="chip" data-v="${v}" aria-pressed="${v === set.speed}">${F1.format(v).replace(',0', '')} km/h</button>`).join('');
-  $('#fLayer').innerHTML = Object.entries(TILES).map(([k, t]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === set.layer}">${t.n}</button>`).join('');
+  $('#fLayer').innerHTML = layerKeys().map(k => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === set.layer}">${TILES[k].n}</button>`).join('');
+  $('#fGkey').value = set.gkey || '';
 }
 $('#bSet').onclick = () => { paintSet(); openOv('ovSet'); };
 $('#fStride').onchange = e => { const v = num(e.target.value); if (v >= .3 && v <= 1.3) { set.stride = Math.round(v * 100) / 100; set.height = ''; saveSet(); } paintSet(); };
 $('#fHeight').onchange = e => { const v = num(e.target.value); if (!e.target.value.trim()) set.height = ''; else if (v >= 100 && v <= 230) { set.height = Math.round(v); set.stride = Math.round(v * .415) / 100; } saveSet(); paintSet(); };
 $('#fWeight').onchange = e => { const v = num(e.target.value); set.weight = v >= 25 && v <= 250 ? Math.round(v) : ''; saveSet(); paintSet(); };
 $('#fSpeed').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { set.speed = +b.dataset.v; saveSet(); paintSet(); } };
-$('#fLayer').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { setLayer(b.dataset.k); paintSet(); } };
-$('#bLayer').onclick = () => { const ks = Object.keys(TILES), k = ks[(ks.indexOf(set.layer) + 1) % ks.length]; setLayer(k); toast('Fond de carte : ' + TILES[k].n, 1800); };
-$('#bExp').onclick = () => giveFile(`boucle-sauvegarde-${ymd(new Date())}.json`, JSON.stringify({app: 'boucle', v: 1, settings: set, walks: LS.get('walks', []), routes: LS.get('routes', [])}), 'application/json');
+$('#fLayer').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { setLayer(b.dataset.k); set.layer = b.dataset.k; paintSet(); } };
+$('#fGkey').onchange = e => {
+  const v = e.target.value.trim(); if (v === set.gkey) return;
+  if (v && v.length < 20) { toast("Cette clé paraît incomplète : copie-la en entier depuis Google.", 4500); paintSet(); return; }
+  set.gkey = v; gmDead = false; saveSet();
+  if (!v) { if (TILES[set.layer].g) setLayer('plan'); toast('Clé supprimée : retour au plan gratuit.'); }
+  else if (gmP && gmKey !== v) toast("Clé enregistrée. Ferme puis rouvre l'app pour l'utiliser.", 5000);
+  else { setLayer('gmap'); set.layer = 'gmap'; toast('Clé enregistrée : la carte Google est activée.'); }
+  paintSet();
+};
+$('#bLayer').onclick = () => { const ks = layerKeys(), k = ks[(ks.indexOf(set.layer) + 1) % ks.length]; setLayer(k); toast('Fond de carte : ' + TILES[k].n, 1800); };
+$('#bExp').onclick = () => giveFile(`boucle-sauvegarde-${ymd(new Date())}.json`, JSON.stringify({app: 'boucle', v: 1, settings: Object.assign({}, set, {gkey: ''}), walks: LS.get('walks', []), routes: LS.get('routes', [])}), 'application/json');
 $('#bImp').onclick = () => $('#fImp').click();
 const cleanPts = a => Array.isArray(a) ? a.filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => p.length > 2 ? [+p[0], +p[1], +p[2] || 0] : [+p[0], +p[1]]) : [];
 function clean(a, k) {
