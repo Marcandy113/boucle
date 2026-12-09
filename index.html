@@ -355,6 +355,7 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
       <label class="fld"><span>Ta taille</span><input class="f" id="fHeight" inputmode="numeric" placeholder="facultatif"><small>en cm, calcule le pas</small></label>
     </div>
     <p class="note">Un adulte fait des pas de 0,65 à 0,80 m environ. Pour mesurer le tien : marche 20 m à ton rythme, compte tes pas, puis divise 20 par ce nombre.</p>
+    <div class="fld"><span>Pas en plus</span><div class="chips l" id="fExtra"></div><small>Marge ajoutée à l'objectif en pas, utile si tu fais de grands pas.</small></div>
     <div class="fld"><span>Allure de marche</span><div class="chips l" id="fSpeed"></div><small>Sert à estimer la durée des parcours.</small></div>
     <label class="fld"><span>Poids</span><input class="f" id="fWeight" inputmode="decimal" placeholder="facultatif"><small>en kg, pour estimer les calories</small></label>
     <div class="fld"><span>Fond de carte</span><div class="chips l" id="fLayer"></div></div>
@@ -385,7 +386,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('boucle.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('boucle.' + k); } catch (e) {} }
 };
-const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:''};
+const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:'', extra:0};
 const set = Object.assign({}, DEF, LS.get('settings', {}));
 const saveSet = () => LS.set('settings', set);
 const S = {start:null, end:null, startMe:false, loop:true, routes:[], ri:-1, busy:false, pick:null, searchFor:'start', me:null, follow:true, view:'vPlan', seed:1, theta0:0, lastWalk:null};
@@ -503,20 +504,21 @@ async function route(p) {
   }
   throw err || new Error('route');
 }
-// ajuste la taille de la boucle jusqu'à tomber sur la distance voulue (±4 %)
+// ajuste la taille de la boucle jusqu'à tomber dans la fenêtre voulue : au plus 1 % sous l'objectif, au plus 5 % au-dessus
 async function build(a, b, target, v, onIt) {
-  const tol = Math.max(target * .04, 60);
+  const lo = target - Math.max(target * .01, 25), hi = target + Math.max(target * .05, 90), aim = (lo + hi) / 2;
+  const miss = d => d < lo ? (lo - d) * 2 : d > hi ? d - hi : 0; // finir trop court compte double
   if (b && hav(a, b) * 1.02 >= target) { const c = despur(await route([a, b])); return {coords: c, dist: cumul(c).pop(), direct: true}; }
-  let L = target / 1.32, best = null;
+  let L = aim / 1.32, best = null;
   for (let it = 1; it <= 5; it++) {
     if (onIt) onIt(it);
     const w = wpts(a, b, L, v), raw = await route([a, ...w, b || a]);
     let c = despur(raw), d = cumul(c).pop(); const dr = cumul(raw).pop();
     if (d < .35 * dr) { c = raw; d = dr; }
-    const e = Math.abs(d - target), direct = !!b && !w.length;
+    const e = miss(d), direct = !!b && !w.length;
     if (!best || e < best.err) best = {coords: c, dist: d, err: e, direct: direct && d >= target};
-    if (e <= tol || (direct && d >= target)) break;
-    L *= Math.max(.55, Math.min(1.8, target / d));
+    if (!e || (direct && d >= target)) break;
+    L *= Math.max(.55, Math.min(1.8, aim / d));
   }
   return best;
 }
@@ -664,14 +666,16 @@ async function initGeo() {
 
 /* ---------- objectif ---------- */
 const PRE = {steps: [3000, 5000, 8000, 10000, 15000], km: [2, 3, 5, 8, 10]};
-const goalM = () => set.mode === 'steps' ? set.steps * set.stride : set.km * 1000;
+const extraSteps = () => set.mode === 'steps' ? (+set.extra || 0) : 0;
+const goalM = () => set.mode === 'steps' ? (set.steps + extraSteps()) * set.stride : set.km * 1000;
 function paintGoal() {
   $$('#segMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === set.mode));
   const st = set.mode === 'steps', v = st ? set.steps : set.km, m = goalM(), t = walkSec(m);
   $('#iGoal').value = st ? F0.format(v) : F1.format(v);
   $('#gUnit').textContent = st ? 'pas' : 'kilomètres';
   $('#presets').innerHTML = PRE[set.mode].map(x => `<button type="button" class="chip" data-v="${x}" aria-pressed="${x === v}">${F0.format(x)}${st ? '' : ' km'}</button>`).join('');
-  $('#conv').textContent = st ? `≈ ${km(m)} km · ${dur(t)} de marche` : `≈ ${F0.format(r10(stepsOf(m)))} pas · ${dur(t)} de marche`;
+  const ex = extraSteps();
+  $('#conv').textContent = st ? `≈ ${km(m)} km · ${dur(t)} de marche${ex ? ` · marge +${F0.format(ex)} pas` : ''}` : `≈ ${F0.format(r10(stepsOf(m)))} pas · ${dur(t)} de marche`;
 }
 function setGoal(v) {
   if (isFinite(v)) { if (set.mode === 'steps') set.steps = r10(Math.max(500, Math.min(80000, v))); else set.km = Math.round(Math.max(.3, Math.min(60, v)) * 10) / 10; saveSet(); }
@@ -762,7 +766,7 @@ async function addVariant() {
   busy(true, 'Calcul en cours…');
   try {
     const r = await build(S.start, end, target, v, it => busy(true, S.view === 'vPlan' ? `Calcul de l'itinéraire… ${it}/5` : `Calcul… ${it}/5`));
-    r.loop = !end; r.target = target; r.cum = cumul(r.coords); r.dist = r.cum[r.cum.length - 1];
+    r.loop = !end; r.target = target; r.steps = set.mode === 'steps' ? set.steps : 0; r.extra = extraSteps(); r.cum = cumul(r.coords); r.dist = r.cum[r.cum.length - 1];
     S.routes.push(r); busy(false); showRoute(S.routes.length - 1);
   } catch (e) {
     busy(false); toast("Le serveur d'itinéraires ne répond pas. Vérifie ta connexion puis réessaie.", 5000);
@@ -775,12 +779,12 @@ function showRoute(i) {
   elevFor(r);
 }
 function paintRes() {
-  const r = S.routes[S.ri], i = S.ri, st = set.mode === 'steps';
+  const r = S.routes[S.ri], i = S.ri;
   $('#rTitle').textContent = (r.loop ? 'Boucle ' : 'Trajet ') + (i + 1);
   $('#rIdx').textContent = `${i + 1}/${S.routes.length}`; $('#bPrev').disabled = i === 0; $('#bNext').disabled = i === S.routes.length - 1;
   const diff = Math.round((r.dist - r.target) / r.target * 100);
   $('#rSub').textContent = r.fromSaved ? 'Parcours gardé' : r.direct ? "Le trajet direct dépasse déjà l'objectif"
-    : `Objectif ${st ? F0.format(r10(r.target / set.stride)) + ' pas' : F1.format(r.target / 1000) + ' km'} · écart ${diff >= 0 ? '+' : '−'}${Math.abs(diff)} %`;
+    : `Objectif ${r.steps ? F0.format(r.steps) + ' pas' + (r.extra ? ` + ${F0.format(r.extra)}` : '') : F1.format(r.target / 1000) + ' km'} · écart ${diff >= 0 ? '+' : '−'}${Math.abs(diff)} %`;
   $('#rKm').textContent = km(r.dist); $('#rSteps').textContent = F0.format(r10(stepsOf(r.dist))); $('#rTime').textContent = dur(walkSec(r.dist));
   const k = kcal(r.dist, walkSec(r.dist)); $('#rKcal').textContent = k ? `≈ ${F0.format(k)} kcal` : '';
   $('#aGmaps').href = gmaps(r); paintElev(r);
@@ -1006,6 +1010,7 @@ $('#rList').onclick = async e => {
 /* ---------- réglages ---------- */
 function paintSet() {
   $('#fStride').value = F2.format(set.stride); $('#fHeight').value = set.height ? String(set.height) : ''; $('#fWeight').value = set.weight ? String(set.weight) : '';
+  $('#fExtra').innerHTML = [0, 100, 200, 500].map(v => `<button type="button" class="chip" data-v="${v}" aria-pressed="${v === (+set.extra || 0)}">${v ? '+' + F0.format(v) : 'Aucun'}</button>`).join('');
   $('#fSpeed').innerHTML = [4, 4.5, 5, 5.5, 6].map(v => `<button type="button" class="chip" data-v="${v}" aria-pressed="${v === set.speed}">${F1.format(v).replace(',0', '')} km/h</button>`).join('');
   $('#fLayer').innerHTML = layerKeys().map(k => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === set.layer}">${TILES[k].n}</button>`).join('');
   $('#fGkey').value = set.gkey || '';
@@ -1014,6 +1019,7 @@ $('#bSet').onclick = () => { paintSet(); openOv('ovSet'); };
 $('#fStride').onchange = e => { const v = num(e.target.value); if (v >= .3 && v <= 1.3) { set.stride = Math.round(v * 100) / 100; set.height = ''; saveSet(); } paintSet(); };
 $('#fHeight').onchange = e => { const v = num(e.target.value); if (!e.target.value.trim()) set.height = ''; else if (v >= 100 && v <= 230) { set.height = Math.round(v); set.stride = Math.round(v * .415) / 100; } saveSet(); paintSet(); };
 $('#fWeight').onchange = e => { const v = num(e.target.value); set.weight = v >= 25 && v <= 250 ? Math.round(v) : ''; saveSet(); paintSet(); };
+$('#fExtra').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { set.extra = +b.dataset.v; saveSet(); paintSet(); } };
 $('#fSpeed').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { set.speed = +b.dataset.v; saveSet(); paintSet(); } };
 $('#fLayer').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { setLayer(b.dataset.k); set.layer = b.dataset.k; paintSet(); } };
 $('#fGkey').onchange = e => {
