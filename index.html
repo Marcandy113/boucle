@@ -402,7 +402,7 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
     <label class="fld"><span>Poids</span><input class="f" id="fWeight" inputmode="decimal" placeholder="facultatif"><small>en kg, pour estimer les calories</small></label>
     <div class="fld"><span>Mes lieux</span><button type="button" class="btn s" id="bPlaces"><svg><use href="#i-home"/></svg>Maison, travail, salle de sport…</button><small>Pour choisir ton départ ou ton arrivée en un geste.</small></div>
     <div class="fld"><span>Fond de carte</span><div class="chips l" id="fLayer"></div></div>
-    <label class="fld"><span>Clé Google Maps</span><input class="f" id="fGkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="facultatif, commence par AIza"><small>Ajoute les fonds Google et Google satellite. La clé reste sur ce téléphone. <a href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener">Obtenir une clé</a></small></label>
+    <label class="fld"><span>Clé Google Maps</span><input class="f" id="fGkey" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="facultatif, commence par AIza"><small id="fGkeyInfo"></small><small>Ajoute les fonds Google et Google satellite. La clé reste sur ce téléphone. <a href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener">Obtenir une clé</a></small></label>
     <div class="fld"><span>Mes données</span><small>Elles restent sur ce téléphone. Exporte une sauvegarde de temps en temps.</small>
       <div class="two"><button type="button" class="btn s" id="bExp">Exporter</button><button type="button" class="btn s" id="bImp">Importer</button></div>
       <button type="button" class="btn s danger" id="bWipe">Effacer l'historique</button>
@@ -635,10 +635,29 @@ function loadGoogle() {
   }
   return gmP;
 }
-// Google appelle cette fonction quand la clé est refusée (clé fausse, restriction, API non activée)
+// Google écrit la cause exacte d'un refus dans la console (« Google Maps JavaScript API error: InvalidKeyMapError ») : on la récupère pour l'afficher
+let gmErr = '';
+['error', 'warn'].forEach(k => {
+  const f = console[k];
+  console[k] = function (...a) { try { const m = String(a[0]).match(/Google Maps JavaScript API (error|warning): (\w+)/); if (m && (m[1] === 'error' || !gmErr)) gmErr = m[2]; } catch (e) {} return f.apply(this, a); };
+});
+const BADKEY = "Google ne reconnaît pas cette clé : elle a sans doute été mal copiée. Une clé Google fait 39 caractères et commence par AIza. Le plus sûr est de la copier-coller sans la retaper.";
+const GM_WHY = {
+  InvalidKeyMapError: BADKEY, InvalidKey: BADKEY,
+  RefererNotAllowedMapError: `Ta clé n'autorise pas ce site. Dans Google Cloud, ouvre la clé et ajoute ${location.origin}/* aux sites web autorisés.`,
+  ApiNotActivatedMapError: "« Maps JavaScript API » n'est pas activée pour le projet de cette clé, dans Google Cloud.",
+  BillingNotEnabledMapError: "Le projet de cette clé n'a pas de compte de facturation actif.",
+  ExpiredKeyMapError: 'Cette clé a expiré. Crée-en une nouvelle dans Google Cloud.',
+  DeletedApiProjectMapError: 'Le projet Google de cette clé a été supprimé.',
+  ProjectDeniedMapError: 'Google a bloqué le projet de cette clé.',
+  OverQuotaMapError: "La limite d'utilisation de cette clé est atteinte. Elle remarchera plus tard.",
+  MissingKeyMapError: "Aucune clé n'a été envoyée à Google."
+};
+const gmWhy = c => GM_WHY[c] || (c ? `Google a refusé la clé (code ${c}).` : "Google a refusé la clé sans donner de raison. Vérifie qu'elle est complète et que « Maps JavaScript API » est activée.");
+// Google appelle cette fonction quand la clé est refusée
 window.gm_authFailure = () => {
-  gmDead = true; toast('Google Maps refuse cette clé : vérifie-la dans les réglages. Retour au plan gratuit.', 6000);
-  if (TILES[set.layer] && TILES[set.layer].g) setLayer('plan');
+  gmDead = true; if (TILES[set.layer] && TILES[set.layer].g) setLayer('plan', true);
+  setTimeout(() => { set.gerr = gmErr || '?'; saveSet(); if (!$('#ovSet').hidden) paintSet(); ask('Google Maps refuse la clé', gmWhy(gmErr) + ' En attendant, le plan gratuit reste affiché.', [['OK', true, 'cta']]); }, 400);
 };
 async function setLayer(k, temp) {
   if (!TILES[k] || (TILES[k].g && (!set.gkey || gmDead))) k = 'plan';
@@ -1310,6 +1329,8 @@ function paintSet() {
   $('#fSpeed').innerHTML = [4, 4.5, 5, 5.5, 6].map(v => `<button type="button" class="chip" data-v="${v}" aria-pressed="${v === set.speed}">${F1.format(v).replace(',0', '')} km/h</button>`).join('');
   $('#fLayer').innerHTML = layerKeys().map(k => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === set.layer}">${TILES[k].n}</button>`).join('');
   $('#fGkey').value = set.gkey || '';
+  const gk = set.gkey || '';
+  $('#fGkeyInfo').textContent = gk ? `Clé enregistrée : ${gk.slice(0, 6)}…${gk.slice(-4)}, ${gk.length} caractères${gk.length !== 39 ? ' (une clé Google en compte 39)' : ''}${set.gerr ? ' · dernier refus de Google : ' + set.gerr : ''}` : '';
 }
 $('#bSet').onclick = () => { paintSet(); openOv('ovSet'); };
 $('#fStride').onchange = e => { const v = num(e.target.value); if (v >= .3 && v <= 1.3) { set.stride = Math.round(v * 100) / 100; set.height = ''; saveSet(); } paintSet(); };
@@ -1319,12 +1340,17 @@ $('#fExtra').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { s
 $('#fSpeed').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { set.speed = +b.dataset.v; saveSet(); paintSet(); } };
 $('#fLayer').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { setLayer(b.dataset.k); set.layer = b.dataset.k; paintSet(); } };
 $('#fGkey').onchange = e => {
-  const v = e.target.value.trim(); if (v === set.gkey) return;
-  if (v && v.length < 20) { toast("Cette clé paraît incomplète : copie-la en entier depuis Google.", 4500); paintSet(); return; }
-  set.gkey = v; gmDead = false; saveSet();
-  if (!v) { if (TILES[set.layer].g) setLayer('plan'); toast('Clé supprimée : retour au plan gratuit.'); }
-  else if (gmP && gmKey !== v) toast("Clé enregistrée. Ferme puis rouvre l'app pour l'utiliser.", 5000);
-  else { setLayer('gmap'); set.layer = 'gmap'; toast('Clé enregistrée : la carte Google est activée.'); }
+  const v = e.target.value.replace(/\s+/g, ''); if (v === set.gkey) { paintSet(); return; }
+  if (v && !/^[A-Za-z0-9_-]+$/.test(v)) { toast('Cette clé contient un caractère inattendu (tiret long, guillemet…). Copie-la à nouveau depuis Google.', 6000); paintSet(); return; }
+  if (v && v.length < 30) { toast('Cette clé paraît incomplète : copie-la en entier depuis Google.', 4500); paintSet(); return; }
+  set.gkey = v; set.gerr = ''; gmDead = false;
+  if (!v) { saveSet(); if (TILES[set.layer].g) setLayer('plan'); toast('Clé supprimée : retour au plan gratuit.'); paintSet(); return; }
+  set.layer = 'gmap'; saveSet();
+  if (gmP || window.google) {
+    // l'API Google ne peut pas changer de clé sans recharger la page
+    if (T.on) toast('Clé enregistrée : elle servira au prochain démarrage de l\'app.', 5000);
+    else { toast("Clé enregistrée. L'app redémarre pour l'utiliser…", 2000); setTimeout(() => location.reload(), 1200); }
+  } else { setLayer('gmap'); toast('Clé enregistrée : la carte Google est activée.'); }
   paintSet();
 };
 $('#bLayer').onclick = () => { const ks = layerKeys(), k = ks[(ks.indexOf(set.layer) + 1) % ks.length]; setLayer(k); toast('Fond de carte : ' + TILES[k].n, 1800); };
