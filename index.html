@@ -54,6 +54,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
 <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
 </svg>
 
@@ -159,7 +161,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .btn.s{height:46px;font-size:15px}
 .btn.danger{color:var(--red);width:100%;margin-top:8px}
 button:disabled{opacity:.65;cursor:default}
-.link{display:block;margin:10px auto 0;padding:8px 10px;color:var(--mut);font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .spin{width:18px;height:18px;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hint{color:var(--mut);font-size:13px;text-align:center;margin:10px 0 2px}
@@ -194,7 +196,7 @@ button:disabled{opacity:.65;cursor:default}
       <label class="sel" id="dirRow"><span>Direction</span><select id="sDir"><option value="auto">Au hasard</option><option value="0">Nord</option><option value="45">Nord-est</option><option value="90">Est</option><option value="135">Sud-est</option><option value="180">Sud</option><option value="225">Sud-ouest</option><option value="270">Ouest</option><option value="315">Nord-ouest</option></select></label>
     </div>
     <button type="button" class="cta" id="bGo"><span class="spin" id="goSpin" hidden></span><span id="goTxt">Créer ma boucle</span></button>
-    <button type="button" class="link" id="bFree">Démarrer sans parcours</button>
+    <div class="two2"><button type="button" class="btn s" id="bDraw"><svg><use href="#i-pen"/></svg>Tracer à la main</button><button type="button" class="btn s" id="bFree"><svg><use href="#i-play"/></svg>Sans parcours</button></div>
   </section>
 
   <style>
@@ -260,6 +262,30 @@ button:disabled{opacity:.65;cursor:default}
     <p class="pl2"><span id="tLeft"></span><span id="tGps" class="gps">Recherche GPS…</span></p>
     <div class="acts"><button type="button" class="btn" id="bPause">Pause</button><button type="button" class="cta" id="bStop">Terminer</button></div>
     <p class="hint">Garde l'écran allumé : sur iPhone, le GPS d'un site web s'arrête quand l'écran se verrouille.</p>
+  </section>
+
+  <style>
+  #vDraw .pts{margin-top:12px}
+  .wp span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:#15181D;border:3px solid #E0312B;font:700 14px/1 var(--num);box-shadow:0 1px 5px rgba(0,0,0,.3)}
+  .leaflet-tooltip.tipd{font:700 15px/1.2 var(--num);background:#15181D;color:#fff;border:0;border-radius:8px;padding:4px 9px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .leaflet-tooltip-top.tipd::before{border-top-color:#15181D}
+  </style>
+  <section id="vDraw" hidden>
+    <div class="rh">
+      <button type="button" class="ic sm" id="dBack" aria-label="Quitter le tracé"><svg><use href="#i-back"/></svg></button>
+      <div class="rt"><b>Mon parcours</b></div>
+      <button type="button" class="ic sm" id="dUndo" aria-label="Retirer le dernier point"><svg><use href="#i-undo"/></svg></button>
+    </div>
+    <small class="rsub" id="dSub"></small>
+    <div class="stats">
+      <div><span class="n" id="dKm">0</span><small>km</small></div>
+      <div><span class="n" id="dSteps">0</span><small>pas</small></div>
+      <div><span class="n" id="dTime">0 min</span><small>de marche</small></div>
+    </div>
+    <div class="prog"><i id="dBar"></i></div>
+    <p class="pl2"><span id="dGoal"></span><span id="dLast" class="gps"></span></p>
+    <div class="pts"><label class="sw"><span>Revenir au point de départ</span><input type="checkbox" id="dLoop" checked><i class="knob"></i></label></div>
+    <div class="acts"><button type="button" class="btn" id="dClear">Tout effacer</button><button type="button" class="cta" id="dOk">Valider</button></div>
   </section>
 
   <section id="vSum" hidden>
@@ -653,7 +679,12 @@ function setPoint(k, p, label, isMe) {
 function updEnd() {
   $('#pEnd').hidden = S.loop; $('#dirRow').hidden = !S.loop;
   if (mEnd) { if (S.loop && map.hasLayer(mEnd)) map.removeLayer(mEnd); else if (!S.loop && !map.hasLayer(mEnd)) mEnd.addTo(map); }
-  if (!S.busy) { $('#goTxt').textContent = S.loop ? 'Créer ma boucle' : 'Créer mon trajet'; $('#altTxt').textContent = S.loop ? 'Autre boucle' : 'Autre trajet'; }
+  if (!S.busy) {
+    const man = S.routes[S.ri] && S.routes[S.ri].manual;
+    $('#goTxt').textContent = S.loop ? 'Créer ma boucle' : 'Créer mon trajet';
+    $('#altTxt').textContent = man ? 'Modifier' : S.loop ? 'Autre boucle' : 'Autre trajet';
+    $('#altIc').innerHTML = `<use href="#i-${man ? 'pen' : 'redo'}"/>`;
+  }
 }
 function locate(ms = 12000) { return new Promise((ok, ko) => { if (!navigator.geolocation) return ko({code: 0}); navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy: true, timeout: ms, maximumAge: 20000}); }); }
 function geoFail(e) { toast(e && e.code === 1 ? 'Localisation refusée. Autorise-la pour ce site, ou choisis ton départ sur la carte.' : 'Position introuvable pour le moment. Choisis ton départ sur la carte ou par adresse.', 5000); }
@@ -727,6 +758,7 @@ $('#pickCancel').onclick = () => { S.pick = null; $('#pickBar').hidden = true; i
 map.on('click', e => {
   if (T.on) return;
   const p = [e.latlng.lat, e.latlng.lng];
+  if (DR.on) { addPoint(p); return; }
   if (S.pick) { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); setPoint(k, p, null, false); return; }
   const el = document.createElement('div'); el.className = 'pop';
   el.innerHTML = '<button type="button" data-k="start">Partir d\'ici</button><button type="button" data-k="end">Arriver ici</button>';
@@ -737,6 +769,143 @@ map.on('click', e => {
   });
   L.popup({closeButton: false, offset: [0, -2], autoPanPaddingTopLeft: [20, 90]}).setLatLng(e.latlng).setContent(el).openOn(map);
 });
+
+/* ---------- tracé à la main ---------- */
+// pts : points touchés (le premier est le départ) ; legs[i] : chemin de pts[i] à pts[i+1] ; backs[i] : chemin de pts[i] au départ
+const DR = {on: false, pts: [], legs: [], backs: [], loop: true, ref: null, last: null, kind: '', batch: 1, from: 'vPlan', layer: L.layerGroup(), marks: [], lines: [], tips: []};
+const legLen = c => cumul(c).pop();
+function drawTotal() {
+  let m = 0, pending = false; const n = DR.pts.length;
+  for (let i = 0; i < n - 1; i++) { const l = DR.legs[i]; if (l) m += legLen(l); else pending = true; }
+  if (DR.loop && n > 1) { const b = DR.backs[n - 1]; if (b) m += legLen(b); else pending = true; }
+  return {m, pending};
+}
+// mémorise le total avant une action ; si on enchaîne les points pendant un calcul, l'écart couvre toute la série
+function markRef(kind) {
+  const t = drawTotal();
+  if (!t.pending) { DR.ref = t.m; DR.kind = kind; DR.batch = 1; }
+  else if (DR.ref != null && DR.kind === kind) DR.batch++;
+  else { DR.ref = null; DR.kind = kind; DR.batch = 1; }
+  DR.last = null;
+}
+function drawMarks() {
+  for (const m of DR.marks) DR.layer.removeLayer(m);
+  DR.marks = []; const n = DR.pts.length;
+  DR.pts.forEach((p, i) => {
+    const icon = i === 0 ? pinIcon('D', 'd') : !DR.loop && i === n - 1 ? pinIcon('A', 'a') : L.divIcon({className: 'wp', html: `<span>${i}</span>`, iconSize: [26, 26], iconAnchor: [13, 13]});
+    const m = L.marker(p, {icon, draggable: true, zIndexOffset: i === 0 ? 1200 : 1100, keyboard: false, autoPan: true}).addTo(DR.layer);
+    m.on('dragend', () => { const q = m.getLatLng(); movePoint(i, [q.lat, q.lng]); });
+    DR.marks.push(m);
+  });
+}
+function drawLines() {
+  for (const l of DR.lines) DR.layer.removeLayer(l);
+  DR.lines = []; const n = DR.pts.length;
+  const add = (c, o) => DR.lines.push(L.polyline(c, Object.assign({interactive: false, lineJoin: 'round', lineCap: 'round'}, o)).addTo(DR.layer));
+  for (let i = 0; i < n - 1; i++) {
+    const l = DR.legs[i];
+    if (l) { add(l, {color: '#fff', weight: 10, opacity: .95}); add(l, {color: '#E0312B', weight: 5}); }
+    else add([DR.pts[i], DR.pts[i + 1]], {color: '#15181D', weight: 3, opacity: .55, dashArray: '4 8'});
+  }
+  if (DR.loop && n > 1) add(DR.backs[n - 1] || [DR.pts[n - 1], DR.pts[0]], {color: '#E0312B', weight: 4, opacity: .6, dashArray: '2 9'});
+}
+function paintDraw() {
+  const {m, pending} = drawTotal(), n = DR.pts.length, g = goalM();
+  $('#dKm').textContent = km(m); $('#dSteps').textContent = F0.format(r10(stepsOf(m))); $('#dTime').textContent = dur(walkSec(m));
+  $('#dBar').style.width = (Math.min(1, m / g) * 100).toFixed(1) + '%';
+  if (set.mode === 'steps') { const left = r10(stepsOf(g - m)); $('#dGoal').textContent = left > 0 ? `Il manque ${F0.format(left)} pas` : `Objectif atteint, +${F0.format(-left)} pas`; }
+  else { const left = g - m; $('#dGoal').textContent = left > 0 ? `Il manque ${km(left)} km` : `Objectif atteint, +${km(-left)} km`; }
+  const lab = DR.batch > 1 ? {add: `${DR.batch} points ajoutés`, move: `${DR.batch} points déplacés`, undo: `${DR.batch} points retirés`}[DR.kind] : {add: 'Point ajouté', move: 'Point déplacé', undo: 'Point retiré'}[DR.kind];
+  $('#dLast').textContent = pending ? 'Calcul…' : DR.last != null && lab ? `${lab} : ${DR.last >= 0 ? '+' : '−'}${F0.format(Math.abs(DR.last))} pas` : '';
+  $('#dSub').textContent = n === 0 ? 'Touche la carte pour placer ton départ.' : n === 1 ? 'Touche la carte pour ajouter des points.' : DR.loop ? 'Le retour au départ (pointillés) est compté.' : "Le dernier point sert d'arrivée.";
+  $('#dUndo').disabled = !n; $('#dClear').disabled = !n; $('#dOk').disabled = n < 2 || pending;
+}
+function showGain() {
+  if (DR.last == null || (DR.kind !== 'add' && DR.kind !== 'move') || !DR.pts.length) return;
+  const p = DR.kind === 'add' ? DR.pts[DR.pts.length - 1] : DR.movedAt; if (!p) return;
+  const t = L.tooltip({permanent: true, direction: 'top', offset: [0, -16], className: 'tipd'}).setLatLng(p).setContent(`${DR.last >= 0 ? '+' : '−'}${F0.format(Math.abs(DR.last))} pas`).addTo(map);
+  DR.tips.push(t); setTimeout(() => { map.removeLayer(t); DR.tips = DR.tips.filter(x => x !== t); }, 3500);
+}
+let filling = false, refill = false;
+async function fillDraw() {
+  if (filling) { refill = true; return; }
+  filling = true;
+  try {
+    do {
+      refill = false;
+      for (let i = 0; i < DR.pts.length - 1; i++) {
+        if (DR.legs[i]) continue;
+        const a = DR.pts[i], b = DR.pts[i + 1], c = await route([a, b]);
+        if (DR.pts[i] === a && DR.pts[i + 1] === b) { DR.legs[i] = c; drawLines(); paintDraw(); } else refill = true;
+      }
+      const n = DR.pts.length;
+      if (DR.loop && n > 1 && !DR.backs[n - 1]) {
+        const a = DR.pts[n - 1], s0 = DR.pts[0], c = await route([a, s0]);
+        if (DR.pts[n - 1] === a && DR.pts[0] === s0) DR.backs[n - 1] = c; else refill = true;
+      }
+    } while (refill && DR.on);
+  } catch (e) { toast("Le serveur d'itinéraires ne répond pas. Retire le point ou réessaie dans un instant.", 5000); }
+  filling = false;
+  const t = drawTotal();
+  if (!t.pending && DR.ref != null) { DR.last = r10(stepsOf(t.m - DR.ref)); DR.ref = null; showGain(); }
+  if (DR.on) { drawLines(); paintDraw(); }
+}
+function addPoint(p) {
+  if (!DR.pts.length) { DR.pts.push(p); DR.kind = ''; DR.last = null; drawMarks(); paintDraw(); return; }
+  markRef('add'); DR.pts.push(p); DR.legs.length = DR.pts.length - 1; DR.legs[DR.pts.length - 2] = null;
+  drawMarks(); drawLines(); paintDraw(); fillDraw();
+}
+function movePoint(i, p) {
+  markRef('move'); DR.pts[i] = p; DR.movedAt = p;
+  if (i > 0) DR.legs[i - 1] = null;
+  if (i < DR.pts.length - 1) DR.legs[i] = null;
+  if (i === 0) DR.backs = []; else DR.backs[i] = null;
+  drawMarks(); drawLines(); paintDraw(); fillDraw();
+}
+$('#dUndo').onclick = () => {
+  if (!DR.pts.length) return;
+  markRef('undo'); DR.pts.pop(); DR.legs.length = Math.max(0, DR.pts.length - 1); DR.backs.length = DR.pts.length;
+  if (!DR.pts.length) DR.kind = '';
+  drawMarks(); drawLines(); paintDraw(); fillDraw();
+};
+$('#dClear').onclick = async () => {
+  if (await ask('Effacer le tracé ?', 'Tous les points seront retirés.', [['Effacer', true, 'cta'], ['Annuler', false, 'btn']])) {
+    DR.pts = []; DR.legs = []; DR.backs = []; DR.kind = ''; DR.last = null; drawMarks(); drawLines(); paintDraw();
+  }
+};
+$('#dLoop').onchange = e => { markRef(''); DR.loop = e.target.checked; drawMarks(); drawLines(); paintDraw(); fillDraw(); };
+function enterDraw(keep) {
+  if (T.on || S.busy) return;
+  if (!keep) { DR.pts = S.start ? [S.start] : []; DR.legs = []; DR.backs = []; DR.loop = true; DR.kind = ''; DR.last = null; }
+  DR.from = S.view; DR.on = true; $('#dLoop').checked = DR.loop; map.closePopup();
+  gRoute.clearLayers(); gView.clearLayers(); $('#viewChip').hidden = true;
+  for (const m of [mStart, mEnd]) if (m && map.hasLayer(m)) map.removeLayer(m);
+  DR.layer.addTo(map); view('vDraw'); drawMarks(); drawLines(); paintDraw(); fillDraw();
+  setTimeout(() => { if (DR.pts.length > 1) fit(DR.pts); else if (DR.pts.length) map.setView(DR.pts[0], Math.max(map.getZoom(), 15)); }, 80);
+}
+function exitDraw() {
+  DR.on = false; map.removeLayer(DR.layer); for (const t of DR.tips) map.removeLayer(t); DR.tips = [];
+  if (mStart && S.start) mStart.addTo(map); updEnd();
+}
+$('#bDraw').onclick = () => enterDraw(false);
+$('#dBack').onclick = () => {
+  exitDraw();
+  const r = S.routes[S.ri];
+  if (DR.from === 'vRes' && r) { drawRoute(r); view('vRes'); paintRes(); } else view('vPlan');
+};
+$('#dOk').onclick = () => {
+  const n = DR.pts.length; if (n < 2 || drawTotal().pending) return;
+  let c = [];
+  for (let i = 0; i < n - 1; i++) c = c.length ? c.concat(DR.legs[i].slice(1)) : DR.legs[i].slice();
+  if (DR.loop) c = c.concat(DR.backs[n - 1].slice(1));
+  const r = {coords: c, loop: DR.loop, manual: true, target: goalM(), steps: set.mode === 'steps' ? set.steps : 0, extra: extraSteps()};
+  r.cum = cumul(c); r.dist = r.cum[r.cum.length - 1];
+  exitDraw();
+  S.loop = DR.loop; $('#cLoop').checked = DR.loop;
+  if (DR.pts[0] !== S.start) setPoint('start', DR.pts[0], null, false);
+  if (!DR.loop) setPoint('end', DR.pts[n - 1], null, false);
+  S.routes = [r]; S.ri = 0; showRoute(0);
+};
 
 /* ---------- création des parcours ---------- */
 function variant(i, target, b) {
@@ -780,7 +949,8 @@ function showRoute(i) {
 }
 function paintRes() {
   const r = S.routes[S.ri], i = S.ri;
-  $('#rTitle').textContent = (r.loop ? 'Boucle ' : 'Trajet ') + (i + 1);
+  $('#rTitle').textContent = r.manual ? 'Mon parcours' : (r.loop ? 'Boucle ' : 'Trajet ') + (i + 1);
+  updEnd();
   $('#rIdx').textContent = `${i + 1}/${S.routes.length}`; $('#bPrev').disabled = i === 0; $('#bNext').disabled = i === S.routes.length - 1;
   const diff = Math.round((r.dist - r.target) / r.target * 100);
   $('#rSub').textContent = r.fromSaved ? 'Parcours gardé' : r.direct ? "Le trajet direct dépasse déjà l'objectif"
@@ -790,7 +960,7 @@ function paintRes() {
   $('#aGmaps').href = gmaps(r); paintElev(r);
 }
 $('#bGo').onclick = go;
-$('#bAlt').onclick = addVariant;
+$('#bAlt').onclick = () => { const r = S.routes[S.ri]; if (r && r.manual) enterDraw(true); else addVariant(); };
 $('#bPrev').onclick = () => { if (S.ri > 0) showRoute(S.ri - 1); };
 $('#bNext').onclick = () => { if (S.ri < S.routes.length - 1) showRoute(S.ri + 1); };
 $('#bBack').onclick = () => view('vPlan');
@@ -1054,7 +1224,7 @@ $('#fImp').onchange = async e => {
 $('#bWipe').onclick = async () => { if (await ask("Effacer l'historique ?", 'Les marches et les parcours gardés seront supprimés de ce téléphone.', [['Effacer', true, 'cta'], ['Annuler', false, 'btn']])) { LS.del('walks'); LS.del('routes'); toast('Historique effacé.'); } };
 
 /* ---------- interface générale ---------- */
-function view(id) { for (const v of ['vPlan', 'vRes', 'vTrk', 'vSum']) $('#' + v).hidden = v !== id; S.view = id; if (id !== 'vPlan') $('#tip').hidden = true; $('#sheet').classList.remove('mini'); $('#sheet').scrollTop = 0; }
+function view(id) { for (const v of ['vPlan', 'vRes', 'vTrk', 'vSum', 'vDraw']) $('#' + v).hidden = v !== id; S.view = id; if (id !== 'vPlan') $('#tip').hidden = true; $('#sheet').classList.remove('mini'); $('#sheet').scrollTop = 0; }
 $('#grab').onclick = () => $('#sheet').classList.toggle('mini');
 let toastT;
 function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
@@ -1077,7 +1247,7 @@ if (ios && !navigator.standalone && !LS.get('tipA2HS', false)) $('#tip').hidden 
 
 $('#sDir').value = String(set.dir);
 paintGoal(); updEnd(); initGeo(); resumeCheck();
-window.boucle = {S, T, set, onPos, despur, wpts, cumul, gpx, build, hav, route, map};
+window.boucle = {S, T, set, onPos, despur, wpts, cumul, gpx, build, hav, route, map, DR};
 })();
 </script>
 </body>
