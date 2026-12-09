@@ -59,6 +59,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 <symbol id="i-gym" viewBox="0 0 24 24"><path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-hide" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/></symbol>
+<symbol id="i-show" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m14 10 2 2-2 2"/></symbol>
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -122,12 +124,22 @@ button{cursor:pointer;border:0;background:none;padding:0}
 <div class="pick" id="pickBar" hidden><span>Touche la carte pour placer <b id="pickWhat">le départ</b></span><button type="button" id="pickCancel">Annuler</button></div>
 <div class="chipv" id="viewChip" hidden><span id="viewTxt"></span><button type="button" id="viewX">Masquer</button></div>
 <button class="ic fab" id="bLoc" type="button" aria-label="Me localiser"><svg><use href="#i-loc"/></svg></button>
+<button class="ic fab2" id="bSide" type="button" aria-label="Masquer le panneau"><svg><use href="#i-hide"/></svg></button>
 
 <style>
 .sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;max-height:min(68dvh,620px);overflow:auto;overscroll-behavior:contain;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(21,24,29,.18);padding:0 16px calc(env(safe-area-inset-bottom) + 14px);transition:max-height .25s}
-.sheet.mini{max-height:120px;overflow:hidden}
-.grab{display:block;width:100%;height:24px;position:relative}
-.grab::after{content:"";position:absolute;left:50%;top:9px;width:44px;height:5px;margin-left:-22px;border-radius:9px;background:var(--line)}
+.sheet{transition:max-height .25s,transform .3s}
+.sheet.side{transform:translateX(calc(-100% - 30px));box-shadow:none}
+body.sided{--sheet-h:env(safe-area-inset-bottom,0px)}
+.grab{display:block;width:100%;height:30px;position:relative;touch-action:none;cursor:grab}
+.grab::after{content:"";position:absolute;left:50%;top:10px;width:48px;height:5px;margin-left:-24px;border-radius:9px;background:var(--line)}
+.peek{display:none;align-items:center;gap:12px;max-width:520px;margin:0 auto;padding:0 0 4px}
+.pk{flex:1;text-align:left;touch-action:none}
+.pk b{display:block;font:700 22px/1.15 var(--num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk small{display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cta.pkgo{width:auto;height:46px;margin:0;padding:0 20px;font-size:16px;flex:none}
+@media (max-width:899px){.sheet.low{max-height:none;overflow:hidden}.sheet.low>section{display:none!important}.sheet.low .peek{display:flex}}
+.fab2{position:fixed;z-index:450;left:12px;bottom:calc(var(--sheet-h) + 46px);transition:bottom .2s,left .3s}
 .sheet section{max-width:520px;margin:0 auto;container-type:inline-size}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg2);border-radius:12px;padding:4px;gap:4px}
 .seg button{height:40px;border-radius:9px;font-weight:600;font-size:15px;color:var(--mut)}
@@ -175,8 +187,12 @@ button:disabled{opacity:.65;cursor:default}
 .hint{color:var(--mut);font-size:13px;text-align:center;margin:10px 0 2px}
 @media (min-width:900px){
   .sheet{top:0;right:auto;width:400px;max-height:none;border-radius:0;padding-top:calc(env(safe-area-inset-top) + 72px);box-shadow:8px 0 30px rgba(21,24,29,.12)}
-  .sheet.mini{max-height:none;overflow:auto}
+  .sheet.low{max-height:none;overflow:auto}
+  .sheet.side{transform:translateX(-100%)}
   .grab{display:none}
+  .fab2{left:412px;bottom:26px}
+  body.sided .fab2{left:12px}
+  body.sided .tip,body.sided .pick,body.sided .chipv,body.sided #toast{margin-left:0}
   .top{z-index:650}
   .leaflet-bottom{bottom:0}
   .tip,.pick,.chipv,#toast{margin-left:200px}
@@ -184,6 +200,7 @@ button:disabled{opacity:.65;cursor:default}
 </style>
 <main class="sheet" id="sheet">
   <button class="grab" id="grab" type="button" aria-label="Réduire ou agrandir le panneau"></button>
+  <div class="peek" id="peek"><button type="button" class="pk" id="pkTxt" aria-label="Agrandir le panneau"><b id="pkMain"></b><small id="pkSub"></small></button><button type="button" class="cta pkgo" id="pkGo" hidden></button></div>
 
   <section id="vPlan">
     <div class="seg" id="segMode">
@@ -447,7 +464,7 @@ const LS = {
 const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:'', extra:0, defStart:'me'};
 const set = Object.assign({}, DEF, LS.get('settings', {}));
 const saveSet = () => LS.set('settings', set);
-const S = {start:null, end:null, startMe:false, loop:true, routes:[], ri:-1, busy:false, pick:null, searchFor:'start', me:null, follow:true, view:'vPlan', seed:1, theta0:0, lastWalk:null};
+const S = {sheet:'full', start:null, end:null, startMe:false, loop:true, routes:[], ri:-1, busy:false, pick:null, searchFor:'start', me:null, follow:true, view:'vPlan', seed:1, theta0:0, lastWalk:null};
 const T = {on:false, paused:false, t0:0, acc:0, seg:0, dist:0, pts:[], last:null, along:0, route:null, watch:null, wake:null, timer:null, arrived:false, off:false, saved:0};
 
 const F0 = new Intl.NumberFormat('fr-FR', {maximumFractionDigits:0});
@@ -678,11 +695,14 @@ const gRoute = L.layerGroup().addTo(map), gView = L.layerGroup().addTo(map);
 const trackLine = L.polyline([], {color: '#15181D', weight: 4, opacity: .85, interactive: false}).addTo(map);
 let mStart = null, mEnd = null, mMe = null, cAcc = null;
 const desk = matchMedia('(min-width:900px)');
-new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h', (desk.matches ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
+// hauteur de carte cachée par le panneau (0 s'il est escamoté ou sur ordinateur)
+const effSheetH = () => desk.matches || S.sheet === 'side' ? 0 : $('#sheet').offsetHeight;
+const updSheetVar = () => document.documentElement.style.setProperty('--sheet-h', effSheetH() + 'px');
+new ResizeObserver(updSheetVar).observe($('#sheet'));
 function fit(c) {
   const b = L.latLngBounds(c); if (!b.isValid()) return;
   const top = $('.top').getBoundingClientRect().bottom + 14;
-  map.fitBounds(b, desk.matches ? {paddingTopLeft: [430, top], paddingBottomRight: [40, 40], maxZoom: 17} : {paddingTopLeft: [26, top], paddingBottomRight: [26, $('#sheet').offsetHeight + 18], maxZoom: 17});
+  map.fitBounds(b, desk.matches ? {paddingTopLeft: [S.sheet === 'side' ? 40 : 430, top], paddingBottomRight: [40, 40], maxZoom: 17} : {paddingTopLeft: [26, top], paddingBottomRight: [26, effSheetH() + 18], maxZoom: 17});
 }
 let lastFollow = 0, followT = 0;
 function follow(p, z) {
@@ -690,7 +710,7 @@ function follow(p, z) {
   const now = Date.now();
   if (!z && now - lastFollow < 700) { followT = setTimeout(() => { if (S.follow && S.me) follow(S.me); }, 700 - (now - lastFollow)); return; }
   lastFollow = now;
-  const zoom = z || map.getZoom(), off = desk.matches ? L.point(-200, 0) : L.point(0, Math.max(0, ($('#sheet').offsetHeight - 64) / 2));
+  const zoom = z || map.getZoom(), off = desk.matches ? L.point(S.sheet === 'side' ? 0 : -200, 0) : L.point(0, Math.max(0, (effSheetH() - 64) / 2));
   const c = map.unproject(map.project(p, zoom).add(off), zoom);
   if (z) map.setView(c, zoom, {animate: false}); else map.panTo(c, {animate: true, duration: .5});
 }
@@ -806,13 +826,13 @@ $('#sMe').onclick = async () => {
 };
 $('#sMap').onclick = () => pick(S.searchFor);
 $('#sSame').onclick = () => { S.loop = true; $('#cLoop').checked = true; updEnd(); closeOv(); };
-function pick(k) { S.pick = k; $('#pickWhat').textContent = k === 'start' ? 'le départ' : k === 'end' ? "l'arrivée" : '« ' + (plEdit ? plEdit.name : 'le lieu') + ' »'; $('#pickBar').hidden = false; closeOv(); $('#sheet').classList.add('mini'); }
-$('#pickCancel').onclick = () => { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); if (k === 'place') { plEdit = null; openPlaces(); return; } if (!S.loop && !S.end) { S.loop = true; $('#cLoop').checked = true; updEnd(); } };
+function pick(k) { S.pick = k; $('#pickWhat').textContent = k === 'start' ? 'le départ' : k === 'end' ? "l'arrivée" : '« ' + (plEdit ? plEdit.name : 'le lieu') + ' »'; $('#pickBar').hidden = false; closeOv(); setSheet('mini'); }
+$('#pickCancel').onclick = () => { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; setSheet('full'); if (k === 'place') { plEdit = null; openPlaces(); return; } if (!S.loop && !S.end) { S.loop = true; $('#cLoop').checked = true; updEnd(); } };
 map.on('click', e => {
   if (T.on) return;
   const p = [e.latlng.lat, e.latlng.lng];
   if (DR.on) { addPoint(p); return; }
-  if (S.pick) { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); if (k === 'place') savePlace(p, null); else setPoint(k, p, null, false); return; }
+  if (S.pick) { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; setSheet('full'); if (k === 'place') savePlace(p, null); else setPoint(k, p, null, false); return; }
   pointPopup(e.latlng, null);
 });
 function pointPopup(ll, name) {
@@ -1378,8 +1398,49 @@ $('#fImp').onchange = async e => {
 $('#bWipe').onclick = async () => { if (await ask("Effacer l'historique ?", 'Les marches et les parcours gardés seront supprimés de ce téléphone.', [['Effacer', true, 'cta'], ['Annuler', false, 'btn']])) { LS.del('walks'); LS.del('routes'); toast('Historique effacé.'); } };
 
 /* ---------- interface générale ---------- */
-function view(id) { for (const v of ['vPlan', 'vRes', 'vTrk', 'vSum', 'vDraw']) $('#' + v).hidden = v !== id; S.view = id; if (id !== 'vPlan') $('#tip').hidden = true; $('#sheet').classList.remove('mini'); $('#sheet').scrollTop = 0; }
-$('#grab').onclick = () => $('#sheet').classList.toggle('mini');
+function view(id) { for (const v of ['vPlan', 'vRes', 'vTrk', 'vSum', 'vDraw']) $('#' + v).hidden = v !== id; S.view = id; if (id !== 'vPlan') $('#tip').hidden = true; setSheet('full'); $('#sheet').scrollTop = 0; }
+// panneau : plein, réduit à une ligne de résumé, ou escamoté sur le côté
+function setSheet(st) {
+  const el = $('#sheet'); S.sheet = st;
+  el.classList.toggle('low', st === 'mini'); el.classList.toggle('side', st === 'side'); document.body.classList.toggle('sided', st === 'side');
+  el.inert = st === 'side';
+  $('#bSide').setAttribute('aria-label', st === 'side' ? 'Afficher le panneau' : 'Masquer le panneau');
+  $('#bSide').innerHTML = `<svg><use href="#i-${st === 'side' ? 'show' : 'hide'}"/></svg>`;
+  if (st === 'mini') paintPeek();
+  updSheetVar();
+}
+function paintPeek() {
+  const t = q => $(q).textContent, v = S.view; let main, sub, act = '';
+  if (v === 'vPlan') { main = `${$('#iGoal').value} ${t('#gUnit')}`; sub = t('#conv'); act = 'Créer'; }
+  else if (v === 'vRes') { main = `${t('#rKm')} km · ${t('#rSteps')} pas`; sub = `${t('#rTitle')} · ${t('#rTime')} de marche`; act = 'Démarrer'; }
+  else if (v === 'vTrk') { main = `${t('#tKm')} km · ${t('#tTime')}`; sub = `${t('#tSteps')} pas · ${t('#tLeft')}`; }
+  else if (v === 'vDraw') { main = `${t('#dKm')} km · ${t('#dSteps')} pas`; sub = t('#dGoal'); if (!$('#dOk').disabled) act = 'Valider'; }
+  else { main = 'Marche terminée'; sub = `${t('#sKm')} km · ${t('#sTime')}`; }
+  $('#pkMain').textContent = main; $('#pkSub').textContent = sub; $('#pkGo').textContent = act; $('#pkGo').hidden = !act;
+}
+setInterval(() => { if (S.sheet === 'mini') paintPeek(); }, 1000);
+$('#pkGo').onclick = () => { const v = S.view; if (v === 'vPlan') { setSheet('full'); go(); } else if (v === 'vRes') $('#bStart').click(); else if (v === 'vDraw') $('#dOk').click(); };
+$('#bSide').onclick = () => setSheet(S.sheet === 'side' ? 'full' : 'side');
+$('#grab').onclick = e => { if (e.detail === 0) setSheet(S.sheet === 'full' ? 'mini' : 'full'); }; // clavier
+// glisser la poignée : vers le bas pour réduire puis escamoter, vers le haut pour agrandir, vers la gauche pour escamoter
+function dragSheet(el) {
+  let g = null;
+  const reset = () => { const sh = $('#sheet'); sh.style.transition = ''; sh.style.transform = ''; };
+  el.addEventListener('pointerdown', e => { g = {x: e.clientX, y: e.clientY, moved: false}; try { el.setPointerCapture(e.pointerId); } catch (err) {} });
+  el.addEventListener('pointermove', e => {
+    if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) g.moved = true;
+    if (g.moved) { const sh = $('#sheet'); sh.style.transition = 'none'; sh.style.transform = Math.abs(dx) > Math.abs(dy) ? `translateX(${Math.min(0, dx)}px)` : `translateY(${Math.max(-24, dy)}px)`; }
+  });
+  el.addEventListener('pointerup', e => {
+    if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, moved = g.moved; g = null; reset();
+    if (!moved) { setSheet(S.sheet === 'full' ? 'mini' : 'full'); return; }
+    if (Math.abs(dx) > Math.abs(dy)) { if (dx < -60) setSheet('side'); return; }
+    if (dy > 40) setSheet(S.sheet === 'full' ? 'mini' : 'side'); else if (dy < -30) setSheet('full');
+  });
+  el.addEventListener('pointercancel', () => { g = null; reset(); });
+}
+dragSheet($('#grab')); dragSheet($('#pkTxt'));
 let toastT;
 function toast(msg, ms = 3200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function ask(title, text, btns) {
