@@ -54,6 +54,11 @@ button{cursor:pointer;border:0;background:none;padding:0}
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
 <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></symbol>
 <symbol id="i-save" viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+<symbol id="i-work" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3 13h18"/></symbol>
+<symbol id="i-gym" viewBox="0 0 24 24"><path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -78,6 +83,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .leaflet-popup-content{margin:8px}
 .pop{display:grid;gap:6px;min-width:150px}
 .pop button{height:42px;border-radius:10px;background:var(--bg2);font-weight:600;padding:0 12px;font-size:15px}
+.pop .pn{display:block;font-weight:700;padding:2px 4px 4px;font-size:15px}
+.plc>span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#15181D;border:2px solid #15181D;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.plc svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 
 <style>
@@ -339,6 +347,13 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
 .fld a,.note a{color:var(--red);font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .note{color:var(--mut);font-size:14px;margin:-6px 0 18px}
+.plr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.plr b{display:block;font-weight:600}
+.plr small{display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plr .btn.s{height:40px;padding:0 14px}
+#plForm{display:grid;gap:10px;margin:14px 0 0}
+#plAdd{width:100%;margin-top:14px}
+#ovPlaces .lbl{margin-top:20px}
 .modal{position:fixed;inset:0;z-index:900;background:rgba(10,12,15,.5);display:grid;place-items:center;padding:20px}
 .mbox{background:var(--bg);border-radius:18px;padding:20px;width:min(380px,100%);box-shadow:var(--sh)}
 .mbox b{display:block;font:700 26px/1.1 var(--num)}
@@ -350,12 +365,13 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
   <div class="ovh"><button type="button" class="ic sm" data-close aria-label="Fermer"><svg><use href="#i-x"/></svg></button><b id="sTitle">Point de départ</b><span></span></div>
   <div class="ovb">
     <form class="srch" id="fSearch"><input id="iSearch" type="search" placeholder="Adresse, lieu ou ville" enterkeyhint="search" autocomplete="off" aria-label="Adresse à chercher"><button class="btn s" type="submit">Chercher</button></form>
+    <ul class="list" id="sRes"></ul>
+    <div id="sPlaces"></div>
     <div>
       <button type="button" class="li" id="sMe"><svg class="li-i"><use href="#i-loc"/></svg><span><b>Ma position</b><small>Utiliser le GPS du téléphone</small></span></button>
       <button type="button" class="li" id="sMap"><svg class="li-i"><use href="#i-pin"/></svg><span><b>Choisir sur la carte</b><small>Touche l'endroit voulu</small></span></button>
       <button type="button" class="li" id="sSame" hidden><svg class="li-i"><use href="#i-loop"/></svg><span><b>Revenir au départ</b><small>Faire une boucle</small></span></button>
     </div>
-    <ul class="list" id="sRes"></ul>
   </div>
 </div>
 
@@ -384,6 +400,7 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
     <div class="fld"><span>Pas en plus</span><div class="chips l" id="fExtra"></div><small>Marge ajoutée à l'objectif en pas, utile si tu fais de grands pas.</small></div>
     <div class="fld"><span>Allure de marche</span><div class="chips l" id="fSpeed"></div><small>Sert à estimer la durée des parcours.</small></div>
     <label class="fld"><span>Poids</span><input class="f" id="fWeight" inputmode="decimal" placeholder="facultatif"><small>en kg, pour estimer les calories</small></label>
+    <div class="fld"><span>Mes lieux</span><button type="button" class="btn s" id="bPlaces"><svg><use href="#i-home"/></svg>Maison, travail, salle de sport…</button><small>Pour choisir ton départ ou ton arrivée en un geste.</small></div>
     <div class="fld"><span>Fond de carte</span><div class="chips l" id="fLayer"></div></div>
     <label class="fld"><span>Clé Google Maps</span><input class="f" id="fGkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="facultatif, commence par AIza"><small>Ajoute les fonds Google et Google satellite. La clé reste sur ce téléphone. <a href="https://developers.google.com/maps/documentation/javascript/get-api-key" target="_blank" rel="noopener">Obtenir une clé</a></small></label>
     <div class="fld"><span>Mes données</span><small>Elles restent sur ce téléphone. Exporte une sauvegarde de temps en temps.</small>
@@ -392,6 +409,21 @@ input.f:focus,.srch input:focus{border-color:var(--ink);outline:none}
       <input type="file" id="fImp" accept="application/json,.json" hidden>
     </div>
     <p class="note">Cartes © OpenStreetMap, CARTO et OpenTopoMap, ou Google avec ta clé. Itinéraires FOSSGIS (OSRM, Valhalla). Adresses Photon (Komoot). Altitudes Open-Meteo. Aucun compte, aucune publicité.</p>
+  </div>
+</div>
+
+<div class="ov" id="ovPlaces" hidden role="dialog" aria-label="Mes lieux">
+  <div class="ovh"><button type="button" class="ic sm" data-close aria-label="Fermer"><svg><use href="#i-x"/></svg></button><b>Mes lieux</b><span></span></div>
+  <div class="ovb">
+    <ul class="list" id="plList"></ul>
+    <form id="plForm" hidden>
+      <div class="chips l" id="plKinds"></div>
+      <div class="srch"><input id="plName" maxlength="40" placeholder="Nom du lieu" autocomplete="off" aria-label="Nom du lieu"><button class="btn s" type="submit" id="plGo">Continuer</button></div>
+    </form>
+    <button type="button" class="btn s" id="plAdd"><svg><use href="#i-plus"/></svg>Ajouter un lieu</button>
+    <p class="lbl">Départ par défaut</p>
+    <div class="chips l" id="plDef"></div>
+    <p class="note">Tes lieux apparaissent sur la carte et en tête du choix du départ et de l'arrivée. Ils restent sur ce téléphone.</p>
   </div>
 </div>
 
@@ -412,7 +444,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem('boucle.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('boucle.' + k); } catch (e) {} }
 };
-const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:'', extra:0};
+const DEF = {mode:'steps', steps:10000, km:5, dir:'auto', stride:.75, height:'', speed:5, weight:'', layer:'plan', gkey:'', extra:0, defStart:'me'};
 const set = Object.assign({}, DEF, LS.get('settings', {}));
 const saveSet = () => LS.set('settings', set);
 const S = {start:null, end:null, startMe:false, loop:true, routes:[], ri:-1, busy:false, pick:null, searchFor:'start', me:null, follow:true, view:'vPlan', seed:1, theta0:0, lastWalk:null};
@@ -689,6 +721,8 @@ function updEnd() {
 function locate(ms = 12000) { return new Promise((ok, ko) => { if (!navigator.geolocation) return ko({code: 0}); navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy: true, timeout: ms, maximumAge: 20000}); }); }
 function geoFail(e) { toast(e && e.code === 1 ? 'Localisation refusée. Autorise-la pour ce site, ou choisis ton départ sur la carte.' : 'Position introuvable pour le moment. Choisis ton départ sur la carte ou par adresse.', 5000); }
 async function initGeo() {
+  const dp = set.defStart !== 'me' && places().find(x => x.id === set.defStart && x.p);
+  if (dp && !S.start) { setPoint('start', dp.p.slice(), dp.name, false); if (!T.on) map.setView(dp.p, 15); }
   let st = 'prompt'; try { st = (await navigator.permissions.query({name: 'geolocation'})).state; } catch (e) {}
   if (st === 'denied') { if (!S.start) $('#lStart').textContent = 'Choisis ton point de départ'; return; }
   try { const p = await locate(); const ll = [p.coords.latitude, p.coords.longitude]; S.me = ll; showMe(p.coords); if (!S.start) { setPoint('start', ll, 'Ma position', true); if (!T.on) map.setView(ll, 15); } }
@@ -730,8 +764,8 @@ function closeOv() { $$('.ov').forEach(o => o.hidden = true); paintGoal(); if (S
 document.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeOv(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').hidden) closeOv(); });
 function openSearch(k) {
-  S.searchFor = k; $('#sTitle').textContent = k === 'start' ? 'Point de départ' : "Point d'arrivée";
-  $('#sSame').hidden = k !== 'end'; $('#sRes').innerHTML = ''; $('#iSearch').value = '';
+  S.searchFor = k; $('#sTitle').textContent = k === 'start' ? 'Point de départ' : k === 'end' ? "Point d'arrivée" : 'Emplacement : ' + (plEdit ? plEdit.name : '');
+  $('#sSame').hidden = k !== 'end'; $('#sRes').innerHTML = ''; $('#iSearch').value = ''; paintSearchPlaces(k);
   openOv('ovSearch'); setTimeout(() => $('#iSearch').focus(), 60);
 }
 $('#fSearch').onsubmit = async e => {
@@ -743,32 +777,124 @@ $('#fSearch').onsubmit = async e => {
   for (const x of res) {
     const li = document.createElement('li'), b = document.createElement('button'), sp = document.createElement('span'), t = document.createElement('b'), s = document.createElement('small');
     b.type = 'button'; b.className = 'li'; t.textContent = x.t; s.textContent = x.s; sp.append(t, s); b.append(sp); li.append(b); ul.append(li);
-    b.onclick = () => { const k = S.searchFor; closeOv(); setPoint(k, x.p, x.t, false); map.setView(x.p, 15); };
+    b.onclick = () => { const k = S.searchFor; closeOv(); if (k === 'place') { savePlace(x.p, [x.t, x.s.split(' · ')[0]].filter(Boolean).join(', ')); return; } setPoint(k, x.p, x.t, false); map.setView(x.p, 15); };
   }
 };
 $('#sMe').onclick = async () => {
   const k = S.searchFor;
-  try { const p = await locate(); const ll = [p.coords.latitude, p.coords.longitude]; S.me = ll; showMe(p.coords); closeOv(); setPoint(k, ll, 'Ma position', k === 'start'); map.setView(ll, 15); }
+  try { const p = await locate(); const ll = [p.coords.latitude, p.coords.longitude]; S.me = ll; showMe(p.coords); closeOv(); if (k === 'place') { savePlace(ll, null); return; } setPoint(k, ll, 'Ma position', k === 'start'); map.setView(ll, 15); }
   catch (e) { geoFail(e); }
 };
 $('#sMap').onclick = () => pick(S.searchFor);
 $('#sSame').onclick = () => { S.loop = true; $('#cLoop').checked = true; updEnd(); closeOv(); };
-function pick(k) { S.pick = k; $('#pickWhat').textContent = k === 'start' ? 'le départ' : "l'arrivée"; $('#pickBar').hidden = false; closeOv(); $('#sheet').classList.add('mini'); }
-$('#pickCancel').onclick = () => { S.pick = null; $('#pickBar').hidden = true; if (!S.loop && !S.end) { S.loop = true; $('#cLoop').checked = true; updEnd(); } };
+function pick(k) { S.pick = k; $('#pickWhat').textContent = k === 'start' ? 'le départ' : k === 'end' ? "l'arrivée" : '« ' + (plEdit ? plEdit.name : 'le lieu') + ' »'; $('#pickBar').hidden = false; closeOv(); $('#sheet').classList.add('mini'); }
+$('#pickCancel').onclick = () => { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); if (k === 'place') { plEdit = null; openPlaces(); return; } if (!S.loop && !S.end) { S.loop = true; $('#cLoop').checked = true; updEnd(); } };
 map.on('click', e => {
   if (T.on) return;
   const p = [e.latlng.lat, e.latlng.lng];
   if (DR.on) { addPoint(p); return; }
-  if (S.pick) { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); setPoint(k, p, null, false); return; }
-  const el = document.createElement('div'); el.className = 'pop';
-  el.innerHTML = '<button type="button" data-k="start">Partir d\'ici</button><button type="button" data-k="end">Arriver ici</button>';
+  if (S.pick) { const k = S.pick; S.pick = null; $('#pickBar').hidden = true; $('#sheet').classList.remove('mini'); if (k === 'place') savePlace(p, null); else setPoint(k, p, null, false); return; }
+  pointPopup(e.latlng, null);
+});
+function pointPopup(ll, name) {
+  const p = [ll.lat, ll.lng], el = document.createElement('div'); el.className = 'pop';
+  if (name) { const t = document.createElement('b'); t.className = 'pn'; t.textContent = name; el.append(t); }
+  const btn = (k, t) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = t; el.append(b); };
+  btn('start', "Partir d'ici"); btn('end', 'Arriver ici'); if (!name) btn('save', 'Enregistrer ce lieu');
   el.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return; const k = b.dataset.k; map.closePopup();
+    if (k === 'save') { openPlaces(p); return; }
     if (k === 'end') { S.loop = false; $('#cLoop').checked = false; }
-    setPoint(k, p, null, false); if (S.view === 'vRes' && !S.busy) go();
+    setPoint(k, p, name || null, false); if (S.view === 'vRes' && !S.busy) go();
   });
-  L.popup({closeButton: false, offset: [0, -2], autoPanPaddingTopLeft: [20, 90]}).setLatLng(e.latlng).setContent(el).openOn(map);
-});
+  L.popup({closeButton: false, offset: [0, -2], autoPanPaddingTopLeft: [20, 90]}).setLatLng(ll).setContent(el).openOn(map);
+}
+
+/* ---------- mes lieux ---------- */
+const KINDS = {home: {n: 'Maison', i: 'home'}, work: {n: 'Travail', i: 'work'}, gym: {n: 'Salle de sport', i: 'gym'}, other: {n: 'Autre', i: 'star'}};
+const kindOf = x => KINDS[x.kind] || KINDS.other;
+const places = () => LS.get('places', []);
+const gPlaces = L.layerGroup().addTo(map);
+let plEdit = null, plPending = null, plKind = 'other';
+function drawPlaces() {
+  gPlaces.clearLayers();
+  for (const x of places()) {
+    if (!x.p) continue;
+    const m = L.marker(x.p, {icon: L.divIcon({className: 'plc', html: `<span><svg><use href="#i-${kindOf(x).i}"/></svg></span>`, iconSize: [30, 30], iconAnchor: [15, 15]}), zIndexOffset: 400, keyboard: false, title: x.name}).addTo(gPlaces);
+    m.on('click', () => { if (T.on) return; if (DR.on) { addPoint(x.p.slice()); return; } pointPopup(L.latLng(x.p[0], x.p[1]), x.name); });
+  }
+}
+function paintSearchPlaces(k) {
+  const box = $('#sPlaces'); box.innerHTML = ''; if (k === 'place') return;
+  const P = places().filter(x => x.p);
+  if (P.length) { const h = document.createElement('p'); h.className = 'lbl'; h.textContent = 'Mes lieux'; box.append(h); }
+  const row = (icon, title, sub, fn) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'li'; b.innerHTML = icon + '<span><b></b><small></small></span>';
+    b.querySelector('b').textContent = title; b.querySelector('small').textContent = sub; b.onclick = fn; box.append(b);
+  };
+  for (const x of P) row(`<span class="plc"><span><svg><use href="#i-${kindOf(x).i}"/></svg></span></span>`, x.name, x.addr || 'Point sur la carte', () => { closeOv(); setPoint(k, x.p.slice(), x.name, false); map.setView(x.p, 15); });
+  row('<svg class="li-i"><use href="#i-plus"/></svg>', P.length ? 'Gérer mes lieux' : 'Enregistrer mes lieux', 'Maison, travail, salle de sport…', () => openPlaces());
+}
+function openPlaces(pending) {
+  plPending = pending || null; paintPlaces(); openOv('ovPlaces');
+  if (plPending) showPlForm(); else { $('#plForm').hidden = true; $('#plAdd').hidden = false; }
+}
+function showPlForm() {
+  plKind = 'other'; paintKinds(); $('#plName').value = ''; $('#plGo').textContent = plPending ? 'Enregistrer' : 'Continuer';
+  $('#plForm').hidden = false; $('#plAdd').hidden = true; setTimeout(() => $('#plName').focus(), 60);
+}
+function paintKinds() { $('#plKinds').innerHTML = Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === plKind}">${v.n}</button>`).join(''); }
+function paintPlaces() {
+  const P = places(), ul = $('#plList'); ul.innerHTML = '';
+  const rows = ['home', 'work', 'gym'].map(k => P.find(x => x.id === k) || {id: k, kind: k, name: KINDS[k].n, p: null}).concat(P.filter(x => !['home', 'work', 'gym'].includes(x.id)));
+  for (const x of rows) {
+    const li = document.createElement('li'); li.className = 'plr';
+    li.innerHTML = `<span class="plc"><span><svg><use href="#i-${kindOf(x).i}"/></svg></span></span><span><b></b><small></small></span><span class="wa"></span>`;
+    li.querySelector('b').textContent = x.name; li.querySelector('small').textContent = x.p ? (x.addr || 'Point sur la carte') : 'Pas encore enregistré';
+    const wa = li.querySelector('.wa');
+    const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn s'; b1.textContent = x.p ? 'Changer' : 'Définir';
+    b1.onclick = () => { plEdit = {id: x.id, kind: x.kind, name: x.name}; openSearch('place'); }; wa.append(b1);
+    if (x.p) {
+      const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'ic sm'; b2.setAttribute('aria-label', 'Retirer ' + x.name); b2.innerHTML = '<svg><use href="#i-trash"/></svg>';
+      b2.onclick = async () => {
+        if (!await ask(`Retirer « ${x.name} » ?`, 'Ce lieu ne sera plus proposé.', [['Retirer', true, 'cta'], ['Annuler', false, 'btn']])) return;
+        LS.set('places', places().filter(y => y.id !== x.id)); if (set.defStart === x.id) { set.defStart = 'me'; saveSet(); }
+        drawPlaces(); paintPlaces();
+      };
+      wa.append(b2);
+    }
+    ul.append(li);
+  }
+  const D = P.filter(x => x.p);
+  if (set.defStart !== 'me' && !D.some(x => x.id === set.defStart)) { set.defStart = 'me'; saveSet(); }
+  $('#plDef').innerHTML = [{id: 'me', name: 'Ma position'}].concat(D).map(x => `<button type="button" class="chip" data-id="${esc(x.id)}" aria-pressed="${x.id === set.defStart}">${esc(x.name)}</button>`).join('');
+}
+function savePlace(p, addr) {
+  const e = plEdit; if (!e) return; plEdit = null;
+  const x = {id: e.id, kind: e.kind, name: e.name, p: [+p[0].toFixed(6), +p[1].toFixed(6)], addr: addr || ''};
+  LS.set('places', places().filter(y => y.id !== e.id).concat(x)); drawPlaces(); toast('Lieu enregistré : ' + e.name);
+  if (!addr) reverse(x.p).then(t => { if (!t) return; const P = places(), y = P.find(z => z.id === x.id); if (y) { y.addr = t; LS.set('places', P); if (!$('#ovPlaces').hidden) paintPlaces(); } }).catch(() => {});
+  openPlaces();
+}
+$('#plKinds').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; plKind = b.dataset.k; paintKinds();
+  $('#plName').value = plKind === 'other' ? '' : KINDS[plKind].n; if (plKind === 'other') $('#plName').focus();
+};
+$('#plAdd').onclick = () => { plPending = null; showPlForm(); };
+$('#plForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#plName').value.trim().slice(0, 40); if (!name) { toast('Donne un nom à ce lieu.'); return; }
+  plEdit = {id: plKind === 'other' ? 'p' + Date.now() : plKind, kind: plKind, name};
+  $('#plForm').hidden = true; $('#plAdd').hidden = false;
+  if (plPending) { const p = plPending; plPending = null; savePlace(p, null); } else openSearch('place');
+};
+$('#plDef').onclick = e => {
+  const b = e.target.closest('[data-id]'); if (!b) return; set.defStart = b.dataset.id; saveSet(); paintPlaces();
+  const x = places().find(y => y.id === set.defStart);
+  if (x && x.p && (!S.start || S.startMe) && !T.on) setPoint('start', x.p.slice(), x.name, false);
+  toast(x ? `Départ par défaut : ${x.name}.` : 'Départ par défaut : ta position.');
+};
+$('#bPlaces').onclick = () => openPlaces();
 
 /* ---------- tracé à la main ---------- */
 // pts : points touchés (le premier est le départ) ; legs[i] : chemin de pts[i] à pts[i+1] ; backs[i] : chemin de pts[i] au départ
@@ -1202,23 +1328,25 @@ $('#fGkey').onchange = e => {
   paintSet();
 };
 $('#bLayer').onclick = () => { const ks = layerKeys(), k = ks[(ks.indexOf(set.layer) + 1) % ks.length]; setLayer(k); toast('Fond de carte : ' + TILES[k].n, 1800); };
-$('#bExp').onclick = () => giveFile(`boucle-sauvegarde-${ymd(new Date())}.json`, JSON.stringify({app: 'boucle', v: 1, settings: Object.assign({}, set, {gkey: ''}), walks: LS.get('walks', []), routes: LS.get('routes', [])}), 'application/json');
+$('#bExp').onclick = () => giveFile(`boucle-sauvegarde-${ymd(new Date())}.json`, JSON.stringify({app: 'boucle', v: 1, settings: Object.assign({}, set, {gkey: ''}), walks: LS.get('walks', []), routes: LS.get('routes', []), places: places()}), 'application/json');
 $('#bImp').onclick = () => $('#fImp').click();
 const cleanPts = a => Array.isArray(a) ? a.filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p => p.length > 2 ? [+p[0], +p[1], +p[2] || 0] : [+p[0], +p[1]]) : [];
 function clean(a, k) {
   if (!Array.isArray(a)) return [];
-  return a.filter(x => x && typeof x === 'object').map(x => k === 'w'
-    ? {id: +x.id || Date.now() + Math.random(), date: +x.date || 0, dist: +x.dist || 0, dur: +x.dur || 0, steps: +x.steps || 0, stride: +x.stride || set.stride, planned: x.planned == null ? null : +x.planned, track: cleanPts(x.track)}
-    : {id: +x.id || Date.now() + Math.random(), name: String(x.name || 'Parcours').slice(0, 80), date: +x.date || 0, dist: +x.dist || 0, loop: !!x.loop, coords: cleanPts(x.coords)})
-    .filter(x => k === 'w' ? x.date > 0 : x.coords.length > 1);
+  a = a.filter(x => x && typeof x === 'object');
+  if (k === 'w') return a.map(x => ({id: +x.id || Date.now() + Math.random(), date: +x.date || 0, dist: +x.dist || 0, dur: +x.dur || 0, steps: +x.steps || 0, stride: +x.stride || set.stride, planned: x.planned == null ? null : +x.planned, track: cleanPts(x.track)})).filter(x => x.date > 0);
+  if (k === 'r') return a.map(x => ({id: +x.id || Date.now() + Math.random(), name: String(x.name || 'Parcours').slice(0, 80), date: +x.date || 0, dist: +x.dist || 0, loop: !!x.loop, coords: cleanPts(x.coords)})).filter(x => x.coords.length > 1);
+  return a.map(x => ({id: String(x.id || 'p' + Date.now()).slice(0, 40), kind: KINDS[x.kind] ? x.kind : 'other', name: String(x.name || 'Lieu').slice(0, 40),
+    p: Array.isArray(x.p) && isFinite(x.p[0]) && isFinite(x.p[1]) ? [+x.p[0], +x.p[1]] : null, addr: String(x.addr || '').slice(0, 120)})).filter(x => x.p && x.id !== 'me');
 }
 const merge = (a, b) => { const ids = new Set(a.map(x => String(x.id))); return a.concat(b.filter(x => !ids.has(String(x.id)))).sort((x, y) => y.date - x.date); };
 $('#fImp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()), W = clean(j.walks, 'w'), R = clean(j.routes, 'r');
+    const j = JSON.parse(await f.text()), W = clean(j.walks, 'w'), R = clean(j.routes, 'r'), P = clean(j.places, 'p');
     LS.set('walks', merge(LS.get('walks', []), W).slice(0, 300)); LS.set('routes', merge(LS.get('routes', []), R).slice(0, 100));
-    toast(`${W.length} marche(s) et ${R.length} parcours importés.`);
+    const ids = new Set(places().map(x => x.id)); LS.set('places', places().concat(P.filter(x => !ids.has(x.id)))); drawPlaces();
+    toast(`${W.length} marche(s), ${R.length} parcours et ${P.length} lieu(x) importés.`);
   } catch (err) { toast('Fichier illisible : choisis une sauvegarde exportée depuis Boucle.', 4500); }
 };
 $('#bWipe').onclick = async () => { if (await ask("Effacer l'historique ?", 'Les marches et les parcours gardés seront supprimés de ce téléphone.', [['Effacer', true, 'cta'], ['Annuler', false, 'btn']])) { LS.del('walks'); LS.del('routes'); toast('Historique effacé.'); } };
@@ -1246,8 +1374,8 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform 
 if (ios && !navigator.standalone && !LS.get('tipA2HS', false)) $('#tip').hidden = false;
 
 $('#sDir').value = String(set.dir);
-paintGoal(); updEnd(); initGeo(); resumeCheck();
-window.boucle = {S, T, set, onPos, despur, wpts, cumul, gpx, build, hav, route, map, DR};
+paintGoal(); updEnd(); drawPlaces(); initGeo(); resumeCheck();
+window.boucle = {S, T, set, onPos, despur, wpts, cumul, gpx, build, hav, route, map, DR, places};
 })();
 </script>
 </body>

@@ -8,6 +8,7 @@ Application web de marche : elle crée une boucle selon un nombre de pas ou de k
 - Départ par défaut sur la position du téléphone, ou choisi par adresse ou sur la carte.
 - Arrivée identique au départ par défaut. On peut la changer : l'app calcule alors un trajet de la longueur voulue entre les deux points.
 - Plusieurs propositions par objectif, direction au choix.
+- Mes lieux : maison, travail, salle de sport et lieux libres, affichés sur la carte et proposés en premier pour le départ et l'arrivée. Un lieu peut servir de départ par défaut.
 - Tracé à la main : chaque point touché sur la carte est relié par un vrai chemin à pied, avec le nombre de pas ajouté affiché aussitôt. Retour au départ par défaut, ou arrivée sur le dernier point.
 - Distance, pas estimés, durée, dénivelé et profil d'altitude pour chaque parcours.
 - Suivi GPS pendant la marche : distance, pas, durée, allure, distance restante, alerte hors parcours.
